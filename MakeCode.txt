@@ -1,0 +1,50 @@
+let last = 0
+let connected = false
+let data = ""
+let values: string[] = []
+let m1 = 0
+let m2 = 0
+motor.MotorRun(motor.Motors.M1, motor.Dir.CW, 0)
+motor.MotorRun(motor.Motors.M2, motor.Dir.CW, 0)
+bluetooth.startUartService()
+bluetooth.onBluetoothConnected(function () {
+    connected = true
+    last = input.runningTime()
+    basic.showIcon(IconNames.Yes)
+})
+bluetooth.onBluetoothDisconnected(function () {
+    connected = false
+    motor.motorStopAll()
+    basic.showIcon(IconNames.No)
+})
+bluetooth.onUartDataReceived(serial.delimiters(Delimiters.NewLine), function () {
+    data = bluetooth.uartReadUntil(serial.delimiters(Delimiters.NewLine))
+    values = data.split(",")
+    if (connected && values.length == 2) {
+        m1 = parseInt(values[0])
+        m2 = parseInt(values[1])
+        if (m1 >= -255 && m1 <= 255 && m2 >= -255 && m2 <= 255) {
+            last = input.runningTime()
+            if (m1 >= 0) {
+                motor.MotorRun(motor.Motors.M1, motor.Dir.CW, m1)
+            } else {
+                motor.MotorRun(motor.Motors.M1, motor.Dir.CCW, 0 - m1)
+            }
+            if (m2 >= 0) {
+                motor.MotorRun(motor.Motors.M2, motor.Dir.CW, m2)
+            } else {
+                motor.MotorRun(motor.Motors.M2, motor.Dir.CCW, 0 - m2)
+            }
+        } else {
+            motor.motorStopAll()
+        }
+    } else {
+        motor.motorStopAll()
+    }
+})
+basic.forever(function () {
+    if (!connected || input.runningTime() - last > 500) {
+        motor.motorStopAll()
+    }
+    basic.pause(50)
+})
